@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { DEFAULT_HEADER, getUserFromRequest } from "../util/util.js";
 import { readDb } from "../../database/database.js";
 
-function tipRoutes({ tipService, authService }) {
+function tipRoutes({ tipService }) {
   return {
     "/tips:get": async (req, res) => {
       const user = getUserFromRequest(req, res);
@@ -43,7 +43,7 @@ function tipRoutes({ tipService, authService }) {
         return res.end(JSON.stringify({ error: "title is required" }));
       }
 
-      const id = await tipService.create({
+      const newTip = await tipService.create({
         title,
         userId: user.userId,
       });
@@ -51,7 +51,7 @@ function tipRoutes({ tipService, authService }) {
       res.writeHead(201, DEFAULT_HEADER);
       return res.end(
         JSON.stringify({
-          id,
+          id: newTip.id, 
           success: "Tip created successfully",
         })
       );
@@ -70,16 +70,19 @@ function tipRoutes({ tipService, authService }) {
         return res.end(JSON.stringify({ error: "id and title are required" }));
       }
 
-      const ok = await tipService.update({
+      const db = await readDb();
+      const existingTip = db.tips.find((t) => t.id === id);
+
+      if (!existingTip || existingTip.userId !== user.userId) {
+        res.writeHead(404, DEFAULT_HEADER);
+        return res.end(JSON.stringify({ error: "Tip not found or not yours" }));
+      }
+
+      await tipService.update({
         id,
         title,
         userId: user.userId,
       });
-
-      if (!ok) {
-        res.writeHead(404, DEFAULT_HEADER);
-        return res.end(JSON.stringify({ error: "Tip not found or not yours" }));
-      }
 
       res.writeHead(200, DEFAULT_HEADER);
       return res.end(JSON.stringify({ success: "Tip updated successfully" }));
@@ -98,15 +101,18 @@ function tipRoutes({ tipService, authService }) {
         return res.end(JSON.stringify({ error: "id is required" }));
       }
 
-      const ok = await tipService.remove({
-        id,
-        userId: user.userId,
-      });
+      const db = await readDb();
+      const existingTip = db.tips.find((t) => t.id === id);
 
-      if (!ok) {
+      if (!existingTip || existingTip.userId !== user.userId) {
         res.writeHead(404, DEFAULT_HEADER);
         return res.end(JSON.stringify({ error: "Tip not found or not yours" }));
       }
+
+      await tipService.remove({
+        id,
+        userId: user.userId,
+      });
 
       res.writeHead(200, DEFAULT_HEADER);
       return res.end(JSON.stringify({ success: "Tip deleted successfully" }));

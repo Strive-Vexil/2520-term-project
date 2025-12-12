@@ -215,6 +215,13 @@ async function loadTips() {
       },
     });
 
+    if (res.status === 401) {
+    alert("Session expired. Please log in again.");
+    localStorage.removeItem("token");
+    window.location.href = "#login";  
+    return;
+    } 
+
     const json = await res.json();
 
     if (!res.ok) {

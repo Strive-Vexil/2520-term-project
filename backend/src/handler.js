@@ -35,10 +35,13 @@ function handler(request, response) {
 function handlerError(response) {
   return (error) => {
     console.log("Something went wrong**", error.stack);
-    response.writeHead(500, DEFAULT_HEADER);
+
+    const statusCode = error.statusCode || 500;
+    
+    response.writeHead(statusCode, DEFAULT_HEADER);
     response.write(
       JSON.stringify({
-        error: "internal server error",
+        error: error.message || "internal server error",
       })
     );
 
